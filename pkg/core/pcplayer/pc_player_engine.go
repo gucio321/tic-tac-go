@@ -56,6 +56,7 @@ func (p *PCPlayer) String() string {
 // - for current board and for each smaller board (w - 2 h - 2)
 //   - take opposite (to any corner taken by pc) corner
 //   - take opponent's opposite corner
+//   - take any free corner
 //   - take center
 //   - take random side
 func (p PCPlayer) GetMove() (i int) {
@@ -164,7 +165,6 @@ func (p *PCPlayer) mm(
 	return waitGroup.Wait
 }
 
-//nolint:gocyclo,funlen // https://github.com/gucio321/tic-tac-go/issues/154
 func (p *PCPlayer) getPCMove(gameBoard *board.Board) (i int) {
 	logger.Debugf("Game board is\n %s", gameBoard)
 	logger.Debugf("PC letter is %s", p.pcLetter)
@@ -215,13 +215,33 @@ func (p *PCPlayer) getPCMove(gameBoard *board.Board) (i int) {
 		return p.getRandomNumber(options)
 	}
 
-	corners := gameBoard.GetCorners()
-	pcOppositeCorners := make([]int, 0)
-	playerOppositeCorners := make([]int, 0)
+	if options = p.getCornerOptions(gameBoard); len(options) > 0 {
+		return p.getRandomNumber(options)
+	}
 
-	for _, i := range corners {
+	if options = p.getAvailableOptions(gameBoard, gameBoard.GetCenter()); len(options) > 0 {
+		return p.getRandomNumber(options)
+	}
+
+	if options = p.getAvailableOptions(gameBoard, gameBoard.GetSides()); len(options) > 0 {
+		return p.getRandomNumber(options)
+	}
+
+	const smallerBoard = 2
+	if newW, newH := gameBoard.Width()-smallerBoard, gameBoard.Height()-smallerBoard; newW > 0 && newH > 0 {
+		return gameBoard.ConvertIndex(newW, newH, p.getPCMove(gameBoard.Cut(newW, newH)))
+	}
+
+	panic("Tic-Tac-Go: pcplayer.GetPCMove(...): cannot determinate pc move - board is full")
+}
+
+// Prefer corners opposite our own marks, then the opponent's, then any free corner.
+func (p *PCPlayer) getCornerOptions(gameBoard *board.Board) []int {
+	var pcOppositeCorners, playerOppositeCorners, freeCorners []int
+
+	for _, i := range gameBoard.GetCorners() {
 		if gameBoard.IsIndexFree(i) {
-			options = append(options, i)
+			freeCorners = append(freeCorners, i)
 
 			continue
 		}
@@ -235,50 +255,20 @@ func (p *PCPlayer) getPCMove(gameBoard *board.Board) (i int) {
 		switch s := gameBoard.GetIndexState(i); s {
 		case p.pcLetter:
 			pcOppositeCorners = append(pcOppositeCorners, o)
-		case playerLetter:
+		case p.pcLetter.Opposite():
 			playerOppositeCorners = append(playerOppositeCorners, o)
 		}
 	}
 
 	if len(pcOppositeCorners) != 0 {
-		return p.getRandomNumber(pcOppositeCorners)
+		return pcOppositeCorners
 	}
 
 	if len(playerOppositeCorners) != 0 {
-		return p.getRandomNumber(playerOppositeCorners)
+		return playerOppositeCorners
 	}
 
-	if len(options) > 0 {
-		return p.getRandomNumber(options)
-	}
-
-	// try to get center
-	for _, i := range gameBoard.GetCenter() {
-		if gameBoard.IsIndexFree(i) {
-			options = append(options, i)
-		}
-	}
-
-	if len(options) > 0 {
-		return p.getRandomNumber(options)
-	}
-
-	for _, i := range gameBoard.GetSides() {
-		if gameBoard.IsIndexFree(i) {
-			options = append(options, i)
-		}
-	}
-
-	if len(options) > 0 {
-		return p.getRandomNumber(options)
-	}
-
-	const smallerBoard = 2
-	if newW, newH := gameBoard.Width()-smallerBoard, gameBoard.Height()-smallerBoard; newW > 0 && newH > 0 {
-		return gameBoard.ConvertIndex(newW, newH, p.getPCMove(gameBoard.Cut(newW, newH)))
-	}
-
-	panic("Tic-Tac-Go: pcplayer.GetPCMove(...): cannot determinate pc move - board is full")
+	return freeCorners
 }
 
 func (p *PCPlayer) canWin(baseBoard *board.Board, playerLetter letter.Letter) (canWin bool, results []int) {
