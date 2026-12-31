@@ -66,6 +66,16 @@ func TestGetPCMove(t *testing.T) {
 			want: []int{6},
 		},
 		{
+			name: "prefer opposite of own corner when both players have one",
+			args: args{
+				gameBoard: board.Create(3, 3, 3).
+					SetIndexState(0, letter.LetterX).
+					SetIndexState(2, letter.LetterO),
+				pcLetter: letter.LetterO,
+			},
+			want: []int{6},
+		},
+		{
 			name: "get opposite corner (opponent)",
 			args: args{
 				gameBoard: board.Create(3, 3, 3).
