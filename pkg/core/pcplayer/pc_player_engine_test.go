@@ -234,6 +234,18 @@ func TestGetPCMove(t *testing.T) {
 			want: []int{6},
 		},
 		{
+			name: "take a side on a wide board after the corners are filled",
+			args: args{
+				gameBoard: board.Create(7, 4, 4).
+					SetIndexState(0, letter.LetterO).
+					SetIndexState(6, letter.LetterX).
+					SetIndexState(21, letter.LetterO).
+					SetIndexState(27, letter.LetterX),
+				pcLetter: letter.LetterX,
+			},
+			want: []int{1, 2, 3, 4, 5, 7, 13, 14, 20, 22, 23, 24, 25, 26},
+		},
+		{
 			name: "inside board",
 			args: args{
 				gameBoard: board.Create(4, 4, 4).
@@ -482,6 +494,29 @@ func Test_canWin(t *testing.T) {
 	}
 }
 
+func TestCrossingFork(t *testing.T) {
+	// The only way to threaten both 6 and 9 on the next turn is to play 5.
+	// O X . O
+	// X . . X
+	// . . . .
+	// . X . O
+	gameBoard := board.Create(4, 4, 4).
+		SetIndexState(1, letter.LetterX).
+		SetIndexState(4, letter.LetterX).
+		SetIndexState(7, letter.LetterX).
+		SetIndexState(13, letter.LetterX).
+		SetIndexState(0, letter.LetterO).
+		SetIndexState(3, letter.LetterO).
+		SetIndexState(15, letter.LetterO)
+
+	// O must stop the fork before X can play at the intersection.
+	assert.Equal(t, 5, NewPCPlayer(gameBoard, letter.LetterO, AlgOriginal).GetMove())
+
+	// After a different reply, X can force a win.
+	gameBoard.SetIndexState(12, letter.LetterO)
+	assert.Equal(t, 5, NewPCPlayer(gameBoard, letter.LetterX, AlgOriginal).GetMove())
+}
+
 func Test_canWinTwoMoves(t *testing.T) {
 	type args struct {
 		gameBoard *board.Board
@@ -521,6 +556,17 @@ func Test_canWinTwoMoves(t *testing.T) {
 				player: letter.LetterX,
 			},
 			wantResult: []int{11, 13, 7, 17, 6, 18, 8, 16},
+		},
+		{
+			name: "overlapping lines with the same two gaps can be stopped with one move",
+			args: args{
+				gameBoard: board.Create(5, 4, 4).
+					SetIndexState(0, letter.LetterX).
+					SetIndexState(3, letter.LetterX).
+					SetIndexState(4, letter.LetterX),
+				player: letter.LetterX,
+			},
+			wantResult: []int{},
 		},
 		{
 			name: "too small chain length",

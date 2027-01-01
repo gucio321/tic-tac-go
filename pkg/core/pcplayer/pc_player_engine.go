@@ -291,66 +291,63 @@ func (p *PCPlayer) canWin(baseBoard *board.Board, playerLetter letter.Letter) (c
 	return len(results) > 0, results
 }
 
-/*
-This method should find situations like that:
-chain length = 4
-+---+---+---+---+---+
-|   |   | o |   |   |
-+---+---+---+---+---+
-|   |   |   |   | o |
-+---+---+---+---+---+
-|   | x | x |   |   |
-+---+---+---+---+---+
-|   |   |   |   |   |
-+---+---+---+---+---+
-|   |   |   | o |   |
-+---+---+---+---+---+
-let's look at the board above: when we'll make our move at right side of X-chain (14)
-the O-player will not be able to keep X from winning.
-+---+---+---+---+---+
-|   |   | o |   |   |
-+---+---+---+---+---+
-|   |   |   |   | o |
-+---+---+---+---+---+
-|   | x | x | X |   |
-+---+---+---+---+---+
-|   |   |   |   |   |
-+---+---+---+---+---+
-|   |   |   | o |   |
-+---+---+---+---+---+
-O-player lost.
-*/
-func (p *PCPlayer) canWinTwoMoves(gameBoard *board.Board, playerLetter letter.Letter) (result []int) {
-	result = make([]int, 0)
+// A line with two gaps can be won by playing them in either order.
+func winningPair(gameBoard *board.Board, line []int, playerLetter letter.Letter) ([2]int, bool) {
+	var gaps [2]int
 
-	// look a scheme above - in the second one, the chain is by 2 less than max
-	minimalChainLen := gameBoard.ChainLength() - 2 //nolint:mnd // we check if chain reduced by 2 can win; this is ok
+	count := 0
 
-	if minimalChainLen <= 0 {
-		return result
-	}
-
-	potentiallyAvailableChains := gameBoard.GetWinBoard(gameBoard.ChainLength() + 1)
-
-searching:
-	for _, potentialPlace := range potentiallyAvailableChains {
-		if !gameBoard.IsIndexFree(potentialPlace[0]) || !gameBoard.IsIndexFree(potentialPlace[len(potentialPlace)-1]) {
+	for _, i := range line {
+		if gameBoard.GetIndexState(i) == playerLetter {
 			continue
 		}
 
-		var gaps []int
-
-		for i := 1; i < len(potentialPlace)-1; i++ {
-			switch gameBoard.GetIndexState(potentialPlace[i]) {
-			case letter.LetterNone:
-				gaps = append(gaps, potentialPlace[i])
-			case playerLetter.Opposite(): // operation already blocked
-				continue searching
-			}
+		if !gameBoard.IsIndexFree(i) || count == len(gaps) {
+			return gaps, false
 		}
 
-		if len(gaps) == 1 {
-			result = append(result, gaps...)
+		gaps[count] = i
+		count++
+	}
+
+	return gaps, count == len(gaps)
+}
+
+// After immediate wins and blocks have been checked, a move forces a win
+// if it leaves two distinct winning squares. One reply cannot cover both.
+func (p *PCPlayer) canWinTwoMoves(gameBoard *board.Board, playerLetter letter.Letter) []int {
+	const (
+		movesLeft = 2
+		forkFound = -1
+	)
+
+	result := make([]int, 0)
+	if gameBoard.ChainLength() <= movesLeft {
+		return result
+	}
+
+	firstFinish := make(map[int]int)
+
+	for _, line := range gameBoard.GetWinBoard(gameBoard.ChainLength()) {
+		gaps, ok := winningPair(gameBoard, line, playerLetter)
+		if !ok {
+			continue
+		}
+
+		for i, move := range gaps {
+			finish := gaps[1-i]
+
+			first, seen := firstFinish[move]
+			if !seen {
+				firstFinish[move] = finish
+
+				continue
+			}
+
+			if first != finish && first != forkFound {
+				result = append(result, move)
+				firstFinish[move] = forkFound
+			}
 		}
 	}
 
