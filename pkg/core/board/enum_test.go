@@ -59,6 +59,11 @@ func Test_GetSides(t *testing.T) {
 	assert.Equal(t, expected, sides, "unexpected sides values returned")
 }
 
+func TestRectangularSides(t *testing.T) {
+	assert.Equal(t, []int{1, 2, 3, 4, 5, 7, 13, 14, 20, 22, 23, 24, 25, 26}, Create(7, 4, 4).GetSides())
+	assert.Equal(t, []int{1, 2, 4, 7, 8, 11, 12, 15, 16, 19, 20, 23, 25, 26}, Create(4, 7, 4).GetSides())
+}
+
 func Test_GetCenterCorrectBoard(t *testing.T) {
 	w, h, l := 3, 3, 3
 	board := Create(w, h, l)

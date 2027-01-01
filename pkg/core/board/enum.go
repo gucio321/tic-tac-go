@@ -187,7 +187,7 @@ func (b *Board) ConvertIndex(fw, fh, idx int) int {
 	return result - 1
 }
 
-// GetSides returns sidde indexes of board's edges.
+// GetSides returns the edge indexes excluding corners.
 func (b *Board) GetSides() (result []int) {
 	w, h := b.Width(), b.Height()
 	for i := 1; i < w-1; i++ {
@@ -199,7 +199,7 @@ func (b *Board) GetSides() (result []int) {
 	}
 
 	for i := 1; i < w-1; i++ {
-		result = append(result, h*(w-1)+i)
+		result = append(result, w*(h-1)+i)
 	}
 
 	return result
